@@ -71,6 +71,45 @@ struct ExerciseTop<Ring: View, SetButton: View>: View {
     }
 }
 
+let restLength: TimeInterval = 180
+
+/// The rest timer ring, shared by the app and the Lock Screen so both look the same.
+/// Lock Screen code can't run every second, so there the moving arc is iOS's
+/// self-animating timer view. The app draws its arc itself, so it can turn red when done.
+struct RestRing: View {
+    let end: Date?          // nil = not running
+    var done = false
+
+    var body: some View {
+        let col = end == nil ? Color.secondary : done ? Color.red : Color.accentG
+        ZStack {
+            Circle().stroke(Color(.separator), lineWidth: 2.5)
+            if let end, !done, end > .now { arc(end) }
+            Image(systemName: end == nil ? "play.fill" : "stop.fill").font(.system(size: 10)).foregroundStyle(col)
+        }
+        .frame(width: 26, height: 26)
+        .padding(4)
+    }
+
+    @ViewBuilder func arc(_ end: Date) -> some View {
+        #if WIDGET
+        ProgressView(timerInterval: end.addingTimeInterval(-restLength)...end, countsDown: true) {
+            EmptyView()
+        } currentValueLabel: {
+            EmptyView()
+        }
+        .progressViewStyle(.circular)
+        .tint(Color.accentG)
+        #else
+        TimelineView(.animation(minimumInterval: 0.25)) { ctx in
+            Circle().trim(from: 1 - max(end.timeIntervalSince(ctx.date), 0) / restLength, to: 1)
+                .stroke(Color.accentG, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+        }
+        #endif
+    }
+}
+
 struct SetBox: View {
     let on: Bool, n: Int
     var body: some View {

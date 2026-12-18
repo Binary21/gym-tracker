@@ -53,7 +53,7 @@ final class Store: ObservableObject {
 @MainActor
 final class RestTimer: ObservableObject {
     static let shared = RestTimer()
-    static let length: TimeInterval = 180
+    static let length = restLength
     @Published private(set) var key: String?
     @Published private(set) var done = false
     private(set) var end = Date()

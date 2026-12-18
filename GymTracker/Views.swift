@@ -146,20 +146,9 @@ struct TimerRing: View {
     var body: some View {
         let on = timer.key == key
         Button { timer.toggle(key) } label: {
-            TimelineView(.animation(minimumInterval: 0.25, paused: !on || timer.done)) { ctx in
-                let f = !on ? 1 : timer.done ? 0 : max(timer.end.timeIntervalSince(ctx.date), 0) / RestTimer.length
-                let col = !on ? Color.secondary : timer.done ? Color.red : Color.accentG
-                ZStack {
-                    Circle().stroke(Color(.separator), lineWidth: 2.5)
-                    Circle().trim(from: 1 - f, to: 1)
-                        .stroke(col, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                    Image(systemName: on ? "stop.fill" : "play.fill").font(.system(size: 10)).foregroundStyle(col)
-                }
-                .frame(width: 26, height: 26).padding(4)
+            RestRing(end: on ? timer.end : nil, done: on && timer.done)
                 .scaleEffect(on && timer.done ? 1.15 : 1)
                 .animation(on && timer.done ? .easeInOut(duration: 0.3).repeatCount(7, autoreverses: true) : .default, value: timer.done)
-            }
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Rest timer")
