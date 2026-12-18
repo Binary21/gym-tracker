@@ -1,0 +1,35 @@
+name: Build IPA
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate Xcode project
+        run: brew install xcodegen && xcodegen generate
+
+      - name: Build (unsigned)
+        run: |
+          xcodebuild -project GymTracker.xcodeproj -scheme GymTracker \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+
+      - name: Package IPA
+        run: |
+          APP=build/Build/Products/Release-iphoneos/GymTracker.app
+          # Ad-hoc sign only to embed the App Group entitlement, so AltStore/Sideloadly
+          # see it and register the group when they re-sign with your Apple ID.
+          codesign -f -s - --entitlements GymWidget/GymWidget.entitlements "$APP/PlugIns/GymWidget.appex"
+          codesign -f -s - --entitlements GymTracker/GymTracker.entitlements "$APP"
+          mkdir Payload && cp -R "$APP" Payload/
+          zip -qry GymTracker.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GymTracker-ipa
+          path: GymTracker.ipa
