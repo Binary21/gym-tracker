@@ -24,10 +24,7 @@ targets:
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false
-    entitlements:
-      path: GymTracker/GymTracker.entitlements
-      properties:
-        com.apple.security.application-groups: [group.com.gymtracker.app]
+        NSSupportsLiveActivities: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.gymtracker.app
@@ -45,10 +42,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
-    entitlements:
-      path: GymWidget/GymWidget.entitlements
-      properties:
-        com.apple.security.application-groups: [group.com.gymtracker.app]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.gymtracker.app.widget
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) WIDGET

@@ -10,7 +10,7 @@ struct HistoryView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 if store.data.hist.isEmpty {
-                    Text("History builds each time you tap New week. This week is the latest point.")
+                    Text("A new week starts every Sunday and the last one is saved here. This week is the latest point.")
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
                 card {
@@ -55,10 +55,6 @@ struct HistoryView: View {
                         }
                     }
                 }
-                Text(Storage.group == nil
-                     ? "Widget sync: OFF. No App Group, so the widget can't see your data."
-                     : "Widget sync: ON (\(Storage.groupID ?? ""))")
-                    .font(.caption2).foregroundStyle(.secondary)
             }
             .padding(.bottom, 30)
         }

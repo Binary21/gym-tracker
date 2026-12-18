@@ -2,9 +2,7 @@ import SwiftUI
 
 struct ContentView: View {
     @EnvironmentObject var store: Store
-    @EnvironmentObject var timer: RestTimer
     @Environment(\.scenePhase) private var phase
-    @State private var confirm = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -15,7 +13,14 @@ struct ContentView: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button("New week") { confirm = true }.buttonStyle(.borderedProminent).font(.footnote.weight(.semibold))
+                Group {
+                    if store.activeDay != nil {
+                        Button("End workout") { Workout.end() }.tint(.red)
+                    } else if store.data.tab < 3 {
+                        Button("Start workout") { Workout.start(store.data.tab) }
+                    }
+                }
+                .buttonStyle(.borderedProminent).font(.footnote.weight(.semibold))
             }
             HStack(spacing: 6) {
                 ForEach(0..<4, id: \.self) { i in
@@ -40,9 +45,6 @@ struct ContentView: View {
         }
         .padding([.horizontal, .top], 14)
         .background(Color(.systemGroupedBackground))
-        .confirmationDialog("Start a new week?", isPresented: $confirm, titleVisibility: .visible) {
-            Button("Save to history & clear sets", role: .destructive) { timer.stop(); store.newWeek() }
-        }
         .onChange(of: phase) { _, p in if p == .active { store.reload() } }
     }
 }
@@ -87,31 +89,13 @@ struct DayPage: View {
 
 struct ExerciseCard: View {
     @Binding var e: Exercise
-    @EnvironmentObject var timer: RestTimer
 
     var body: some View {
         VStack(spacing: 10) {
-            HStack(spacing: 10) {
-                MuscleFig(name: e.n)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(e.n).fontWeight(.semibold)
-                    Text(muscle(e.n).label).font(.caption).foregroundStyle(.secondary)
-                }
-                Spacer()
+            ExerciseTop(name: e.n) {
                 TimerRing(key: e.id.uuidString)
-            }
-            HStack(spacing: 8) {
-                ForEach(0..<5, id: \.self) { j in
-                    Button {
-                        e.s[j].toggle()
-                        if e.s[j] { timer.start(e.id.uuidString) }
-                    } label: {
-                        Text(e.s[j] ? "✓" : "\(j + 1)").font(.title3.bold())
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .foregroundStyle(e.s[j] ? Color.white : Color.secondary)
-                            .background(e.s[j] ? Color.accentG : Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10))
-                    }.buttonStyle(.plain)
-                }
+            } set: { j in
+                Button { Workout.toggle(e.id.uuidString, j) } label: { SetBox(on: e.s[j], n: j + 1) }.buttonStyle(.plain)
             }
             .sensoryFeedback(.selection, trigger: e.s)
             HStack(spacing: 8) {

@@ -1,100 +1,67 @@
 import WidgetKit
 import SwiftUI
+import ActivityKit
 import AppIntents
 
 @main
 struct GymWidgets: WidgetBundle {
-    var body: some Widget { SetsWidget() }
+    var body: some Widget { WorkoutLiveActivity() }
 }
 
-struct SetsWidget: Widget {
+/// Appears on the Lock Screen only while a workout is started in the app.
+struct WorkoutLiveActivity: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "sets", provider: Provider()) { WidgetView(entry: $0) }
-            .configurationDisplayName("Today's sets")
-            .description("Check off sets without opening the app.")
-            .supportedFamilies([.systemMedium, .systemLarge, .accessoryRectangular])
+        ActivityConfiguration(for: WorkoutAttributes.self) { ctx in
+            LiveCard(s: ctx.state)
+                .padding(12)
+                .activityBackgroundTint(Color(.secondarySystemGroupedBackground))
+        } dynamicIsland: { ctx in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.bottom) { LiveCard(s: ctx.state) }
+            } compactLeading: {
+                Text("\(ctx.state.sets.filter { $0 }.count)/5").font(.caption.bold()).foregroundStyle(Color.accentG)
+            } compactTrailing: {
+                LiveRing(end: ctx.state.restEnd)
+            } minimal: {
+                LiveRing(end: ctx.state.restEnd)
+            }
+        }
     }
 }
 
-struct Entry: TimelineEntry {
-    var date = Date()
-    var data: AppData?
-}
-
-struct Provider: TimelineProvider {
-    func placeholder(in context: Context) -> Entry { Entry(data: AppData()) }
-    func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) {
-        completion(Entry(data: Storage.load() ?? AppData()))
-    }
-    func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
-        completion(Timeline(entries: [Entry(data: Storage.load())], policy: .never))
-    }
-}
-
-/// Runs in the widget process: flips one set in the shared JSON.
-struct ToggleSet: AppIntent {
-    static var title: LocalizedStringResource = "Toggle set"
-    @Parameter(title: "Day") var day: Int
-    @Parameter(title: "Exercise") var ex: String
-    @Parameter(title: "Set") var set: Int
-
-    init() {}
-    init(day: Int, ex: String, set: Int) { self.day = day; self.ex = ex; self.set = set }
-
-    func perform() async throws -> some IntentResult {
-        guard var d = Storage.load(), d.days.indices.contains(day),
-              let i = d.days[day].ex.firstIndex(where: { $0.id.uuidString == ex }),
-              d.days[day].ex[i].s.indices.contains(set) else { return .result() }
-        d.days[day].ex[i].s[set].toggle()
-        if d.days[day].ex[i].s[set] { Notify.rest() }
-        Storage.save(d)
-        return .result()
-    }
-}
-
-struct WidgetView: View {
-    @Environment(\.widgetFamily) var family
-    let entry: Entry
-
+struct LiveCard: View {
+    let s: WorkoutAttributes.ContentState
     var body: some View {
-        content.containerBackground(for: .widget) { Color(.systemBackground) }
-    }
-
-    @ViewBuilder var content: some View {
-        if let d = entry.data {
-            let di = d.tab < 3 ? d.tab : 0
-            let day = d.days[di], lock = family == .accessoryRectangular
-            let todo = day.ex.filter { $0.s.contains(false) }
-            let shown = family == .systemLarge ? day.ex : Array((todo.isEmpty ? day.ex : todo).prefix(lock ? 1 : 3))
-            VStack(alignment: .leading, spacing: lock ? 1 : 6) {
-                if !lock { Text(day.name).font(.headline).foregroundStyle(Color(hex: day.c)) }
-                ForEach(shown) { e in
-                    if lock {
-                        Text(e.n).font(.headline).lineLimit(1)
-                        dots(e, di)
-                    } else {
-                        HStack { Text(e.n).font(.subheadline).lineLimit(1); Spacer(); dots(e, di) }
-                    }
-                }
-                if !lock { Spacer(minLength: 0) }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        } else {
-            Text(Storage.group == nil ? "Widget can't reach the app's data (no App Group)." : "Open Gym Tracker once to sync.")
-                .font(.caption)
+        ExerciseTop(name: s.name) {
+            Button(intent: ToggleRestIntent(exID: s.exID)) { LiveRing(end: s.restEnd) }.buttonStyle(.plain)
+        } set: { j in
+            Button(intent: ToggleSetIntent(exID: s.exID, set: j)) { SetBox(on: s.sets[j], n: j + 1) }.buttonStyle(.plain)
         }
     }
+}
 
-    func dots(_ e: Exercise, _ di: Int) -> some View {
-        HStack(spacing: 4) {
-            ForEach(0..<5, id: \.self) { j in
-                Button(intent: ToggleSet(day: di, ex: e.id.uuidString, set: j)) {
-                    Image(systemName: e.s[j] ? "checkmark.circle.fill" : "circle")
-                        .font(family == .accessoryRectangular ? .body : .title3)
+/// Lock Screen can't run app code every second, so the ring uses the system's
+/// self-animating timer progress view.
+struct LiveRing: View {
+    let end: Date?
+    var body: some View {
+        ZStack {
+            if let end, end > .now {
+                ProgressView(timerInterval: end.addingTimeInterval(-180)...end, countsDown: true) {
+                    EmptyView()
+                } currentValueLabel: {
+                    EmptyView()
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(e.s[j] ? Color.accentG : Color.secondary)
+                .progressViewStyle(.circular)
+                .tint(Color.accentG)
+            } else {
+                Circle().stroke(Color(.separator), lineWidth: 2.5)
             }
+            Image(systemName: end == nil ? "play.fill" : "stop.fill")
+                .font(.system(size: 10))
+                .foregroundStyle(end == nil ? Color.secondary : Color.accentG)
         }
+        .frame(width: 26, height: 26)
+        .padding(4)
     }
 }

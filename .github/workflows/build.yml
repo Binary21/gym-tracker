@@ -22,10 +22,6 @@ jobs:
       - name: Package IPA
         run: |
           APP=build/Build/Products/Release-iphoneos/GymTracker.app
-          # Ad-hoc sign only to embed the App Group entitlement, so AltStore/Sideloadly
-          # see it and register the group when they re-sign with your Apple ID.
-          codesign -f -s - --entitlements GymWidget/GymWidget.entitlements "$APP/PlugIns/GymWidget.appex"
-          codesign -f -s - --entitlements GymTracker/GymTracker.entitlements "$APP"
           mkdir Payload && cp -R "$APP" Payload/
           zip -qry GymTracker.ipa Payload
 
